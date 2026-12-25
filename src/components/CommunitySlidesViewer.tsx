@@ -12,11 +12,15 @@ import { COMMUNITY_GROUPS } from '../data/communitySlides';
 
 interface CommunitySlidesViewerProps {
   slides: CommunitySlide[];
+  showGroups?: boolean;
+  groups?: readonly string[];
   onSlideIndexChange?: (idx: number) => void;
 }
 
 export const CommunitySlidesViewer: React.FC<CommunitySlidesViewerProps> = ({
   slides,
+  showGroups = true,
+  groups,
   onSlideIndexChange,
 }) => {
   const [index, setIndex] = useState(0);
@@ -25,7 +29,9 @@ export const CommunitySlidesViewer: React.FC<CommunitySlidesViewerProps> = ({
 
   if (!slides.length) return null;
 
-  const active = slides[index];
+  const safeIdx = Math.min(index, slides.length - 1);
+  const active = slides[safeIdx];
+  const resolvedGroups = groups ?? Array.from(new Set(slides.map((s) => s.group)));
 
   const go = (next: number) => {
     const safe = ((next % slides.length) + slides.length) % slides.length;
@@ -44,22 +50,28 @@ export const CommunitySlidesViewer: React.FC<CommunitySlidesViewerProps> = ({
   return (
     <div className="slides-viewer">
       <div className="slides-toolbar">
-        <div className="slides-groups">
-          {COMMUNITY_GROUPS.map((g) => {
-            const count = slides.filter((s) => s.group === g).length;
-            if (!count) return null;
-            return (
-              <button
-                type="button"
-                key={g}
-                className={`chip small-chip ${!gridMode && active.group === g ? 'active' : ''}`}
-                onClick={() => jumpToGroup(g)}
-              >
-                {g}
-              </button>
-            );
-          })}
-        </div>
+        {showGroups ? (
+          <div className="slides-groups">
+            {resolvedGroups.map((g) => {
+              const count = slides.filter((s) => s.group === g).length;
+              if (!count) return null;
+              return (
+                <button
+                  type="button"
+                  key={g}
+                  className={`chip small-chip ${!gridMode && active.group === g ? 'active' : ''}`}
+                  onClick={() => jumpToGroup(g)}
+                >
+                  {g}
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <span className="pill small aqua">
+            {active.group} · {slides.length} Slides
+          </span>
+        )}
         <button
           type="button"
           className="btn secondary small"

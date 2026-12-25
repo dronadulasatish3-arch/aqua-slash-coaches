@@ -16,6 +16,7 @@ export const AQUA_SLASH_DECK: AquaSlashDeck = {
   founder: 'Satish',
   brand: 'Aqua Slash',
   tagline: 'Cut Through Fear of Water. Own the Water.',
+  websiteUrl: 'https://dronadulasatish3-arch.github.io/-aqua-slash-swim-book-/#home',
   communitySlides: AQUA_SLASH_COMMUNITY_SLIDES,
   sections: [
     {
@@ -83,7 +84,8 @@ export const AQUA_SLASH_DECK: AquaSlashDeck = {
       tag: 'ideas',
       leadQuote: 'Our initial thoughts are:',
       bullets: [
-        'Partner with more communities and schools.',
+        'Partner with more communities, schools and private pools.',
+        'Work with swimming academies — connect community beginners to academy-level training and provide flexible coaching support during peak hours, weekends & summer camps.',
         'Create coaching opportunities across multiple locations.',
         'Share coaches across available batches and locations.',
         'Build regular coaching programs beyond summer.',
@@ -138,7 +140,7 @@ export const AQUA_SLASH_DECK: AquaSlashDeck = {
       number: 2,
       question: 'How does Aqua Slash work?',
       bullets: [
-        'Partner with communities and schools.',
+        'Partner with communities, schools and private pools.',
         'Identify existing swimming pools.',
         'Deploy trained swimming coaches.',
         'Conduct structured swimming programs.',
@@ -197,10 +199,10 @@ export const AQUA_SLASH_DECK: AquaSlashDeck = {
       number: 6,
       question: 'How does Aqua Slash generate revenue?',
       bullets: [
-        'Student coaching fees.',
-        'Community management fees.',
-        'Coaching commission.',
-        'Pool maintenance revenue.',
+        'Total collected from student coaching fees.',
+        'Community fee — paid by Aqua Slash to the community / pool.',
+        'Coach payment — paid to the swimming coach.',
+        "Remaining amount — Aqua Slash's income.",
       ],
     },
     {
@@ -208,6 +210,8 @@ export const AQUA_SLASH_DECK: AquaSlashDeck = {
       question: 'How does Aqua Slash marketing work?',
       bullets: [
         'Direct community outreach.',
+        'Ads in communities.',
+        'Website leads and inquiries.',
         'Free demo classes.',
         'WhatsApp and social media marketing.',
         'School partnerships.',
@@ -244,7 +248,9 @@ export const AQUA_SLASH_DECK: AquaSlashDeck = {
     },
   ],
   initialIdeas: [
-    'Partner with more communities and schools.',
+    'Partner with more communities, schools and private pools.',
+    'Work with swimming academies (including Game Theory — ongoing, discussion almost done for coaching + maintenance) so Aqua Slash beginners move on to advanced training.',
+    'Partner with Navya Aqua (Done) for reliable pool maintenance across partner facilities.',
     'Create coaching opportunities across multiple locations.',
     'Share coaches across available batches and locations.',
     'Build regular coaching programs beyond summer.',

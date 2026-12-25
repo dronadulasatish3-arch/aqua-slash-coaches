@@ -25,6 +25,8 @@ import {
   Lightbulb,
   ArrowRight,
   ShieldCheck,
+  Globe,
+  Video,
 } from 'lucide-react';
 import { CoachResponse, Meeting, MomentType } from '../types';
 import {
@@ -42,9 +44,16 @@ import {
 import { buildStandaloneHtmlExport, triggerFileDownload } from '../utils/exportHtml';
 import { GuidedWalkthrough } from './GuidedWalkthrough';
 import { CommunitySlidesViewer } from './CommunitySlidesViewer';
+import { RescueAwarenessCard } from './RescueAwarenessCard';
+import { PartnersSection } from './PartnersSection';
+import { AquaSlashLogo } from './AquaSlashLogo';
+import { LiveCallModal } from './LiveCallModal';
+import { StudioTab } from './FounderStudioView';
+import { DEFAULT_SITE_CONTENT, SiteContent } from '../data/siteContent';
 
 interface CatchUpViewProps {
   meeting: Meeting;
+  content?: SiteContent;
   audioRecapUrl: string | null;
   sharedCoachId?: string;
   initialMissedMin?: number;
@@ -54,6 +63,7 @@ interface CatchUpViewProps {
   onAddResponse: (resp: CoachResponse) => void;
   onOpenShare: (coachId?: string, missedMin?: number) => void;
   onGoToMeet: () => void;
+  onOpenStudio?: (tab?: StudioTab) => void;
   onExitSharedMode?: () => void;
 }
 
@@ -61,6 +71,7 @@ type RecapTab = 'deck' | 'timeline' | 'tasks' | 'transcript' | 'attendance';
 
 export const CatchUpView: React.FC<CatchUpViewProps> = ({
   meeting,
+  content = DEFAULT_SITE_CONTENT,
   audioRecapUrl,
   sharedCoachId,
   initialMissedMin,
@@ -70,6 +81,7 @@ export const CatchUpView: React.FC<CatchUpViewProps> = ({
   onAddResponse,
   onOpenShare,
   onGoToMeet,
+  onOpenStudio,
   onExitSharedMode,
 }) => {
   const [viewMode, setViewMode] = useState<'guided' | 'overview'>(
@@ -83,6 +95,7 @@ export const CatchUpView: React.FC<CatchUpViewProps> = ({
   const [onlyMissed, setOnlyMissed] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedActionCoach, setSelectedActionCoach] = useState<string>('all');
+  const [liveCallOpen, setLiveCallOpen] = useState(false);
 
   // Coach interactive response form (Section 5 + Section 7)
   const targetCoach = getCoachById(meeting.coaches, sharedCoachId);
@@ -256,16 +269,21 @@ export const CatchUpView: React.FC<CatchUpViewProps> = ({
           <span className="hero-date">
             <Clock size={14} /> {meeting.dateLabel} · {meeting.scheduledTime}
           </span>
-          {deck && <span className="hero-founder">Founder: {deck.founder}</span>}
+          {deck && <span className="hero-founder">Founder: {content.brand.founder}</span>}
         </div>
 
-        <h1 className="hero-title">{meeting.title}</h1>
-        <p className="hero-subtitle">{meeting.subtitle}</p>
+        <div className="hero-brand-row">
+          <AquaSlashLogo size={54} src={content.brand.logoSrc} />
+          <div>
+            <h1 className="hero-title">{content.hero.title}</h1>
+            <p className="hero-subtitle">{content.hero.subtitle}</p>
+          </div>
+        </div>
 
         {deck && (
           <div className="hero-tagline">
             <Waves size={17} />
-            <span>{deck.tagline}</span>
+            <span>{content.brand.tagline}</span>
           </div>
         )}
 
@@ -275,14 +293,30 @@ export const CatchUpView: React.FC<CatchUpViewProps> = ({
               <Share2 size={16} /> Share Catch-Up to Late Coaches
             </button>
           )}
-          <a
+          <button
             className={`btn ${isFounder ? 'hero-glass' : 'hero-primary'}`}
+            onClick={() => setLiveCallOpen(true)}
+          >
+            <Video size={16} /> Join Live Video Call
+          </button>
+          <a
+            className="btn hero-glass"
             href={meeting.meetUrl || 'https://meet.google.com/new'}
             target="_blank"
             rel="noreferrer"
           >
             <ExternalLink size={16} /> Join Google Meet
           </a>
+          {deck?.websiteUrl && (
+            <a
+              className="btn hero-glass"
+              href={deck.websiteUrl}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <Globe size={16} /> Aqua Slash Website
+            </a>
+          )}
           {isFounder && (
             <button className="btn hero-glass" onClick={handleDownloadOffline}>
               <Download size={16} /> Offline HTML Card
@@ -329,11 +363,14 @@ export const CatchUpView: React.FC<CatchUpViewProps> = ({
       {deck && viewMode === 'guided' ? (
         <GuidedWalkthrough
           meeting={meeting}
+          content={content}
+          isFounder={isFounder}
           prefillCoachName={
             targetCoach && !targetCoach.name.includes('Rename') ? targetCoach.name : undefined
           }
           onSaveResponse={onAddResponse}
           onSwitchToOverview={() => setViewMode('overview')}
+          onOpenStudio={onOpenStudio}
         />
       ) : (
         <>
@@ -538,6 +575,10 @@ export const CatchUpView: React.FC<CatchUpViewProps> = ({
               </div>
             </div>
             <blockquote className="founder-quote">
+              <div className="visual-banner portrait">
+                <img src="./visuals/step-founder.jpg" alt="Aqua Slash coaches and swimmers smiling in the pool" />
+                <span className="visual-pill">Aqua Slash Team · Hyderabad</span>
+              </div>
               {deck.sections[0].paragraphs?.map((p, i) => (
                 <p key={i}>{p}</p>
               ))}
@@ -563,6 +604,10 @@ export const CatchUpView: React.FC<CatchUpViewProps> = ({
                 </div>
                 <h2>Introduction to Aqua Slash</h2>
               </div>
+            </div>
+            <div className="visual-banner" style={{ marginBottom: 14 }}>
+              <img src="./visuals/step-about.jpg" alt="Partner community swimming pool surrounded by residential towers" />
+              <span className="visual-pill">Partner Community Pool · Financial District</span>
             </div>
             <div className="prose-block">
               {deck.sections[1].paragraphs?.map((p, i) => (
@@ -591,7 +636,7 @@ export const CatchUpView: React.FC<CatchUpViewProps> = ({
                   <h2>Aqua Slash Communities &amp; Training Highlights</h2>
                 </div>
               </div>
-              <CommunitySlidesViewer slides={deck.communitySlides} />
+              <CommunitySlidesViewer slides={content.communitySlides} />
             </article>
           )}
 
@@ -693,20 +738,53 @@ export const CatchUpView: React.FC<CatchUpViewProps> = ({
                         ))}
                       </ol>
                     ) : q.number === 6 ? (
-                      <div className="revenue-chips">
-                        {q.bullets?.map((b, i) => (
-                          <div className="rev-tile" key={i}>
-                            <IndianRupee size={14} />
-                            <span>{b}</span>
+                      <div className="money-flow-wrap compact">
+                        <div className="money-flow-row compact">
+                          <div className="mf-box total">
+                            <span className="mf-badge">Incoming</span>
+                            <strong>Student Fee</strong>
                           </div>
-                        ))}
+                          <span className="mf-op">−</span>
+                          <div className="mf-box pay">
+                            <span className="mf-badge warn">We Pay</span>
+                            <strong>Community Fee</strong>
+                          </div>
+                          <span className="mf-op">−</span>
+                          <div className="mf-box pay">
+                            <span className="mf-badge warn">We Pay</span>
+                            <strong>Coach Pay</strong>
+                          </div>
+                          <span className="mf-op">=</span>
+                          <div className="mf-box income">
+                            <span className="mf-badge ok">Remaining</span>
+                            <strong>Aqua Slash</strong>
+                          </div>
+                        </div>
                       </div>
                     ) : (
-                      <ul className="bq-list">
-                        {q.bullets?.map((b, i) => (
-                          <li key={i}>{b}</li>
-                        ))}
-                      </ul>
+                      <>
+                        <ul className="bq-list">
+                          {q.bullets?.map((b, i) => (
+                            <li key={i}>{b}</li>
+                          ))}
+                        </ul>
+                        {q.number === 1 && (
+                          <div style={{ marginTop: 12 }}>
+                            <RescueAwarenessCard />
+                          </div>
+                        )}
+                        {q.number === 7 && deck.websiteUrl && (
+                          <a
+                            className="btn secondary small"
+                            style={{ marginTop: 10 }}
+                            href={deck.websiteUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            <Globe size={14} /> Open Aqua Slash Website <ExternalLink size={12} />
+                          </a>
+                        )}
+                      </>
                     )}
                   </div>
                 ))}
@@ -733,6 +811,10 @@ export const CatchUpView: React.FC<CatchUpViewProps> = ({
               </div>
             </div>
 
+            <div className="visual-banner" style={{ marginBottom: 14 }}>
+              <img src="./visuals/step-problems.jpg" alt="Quiet empty outdoor swimming pool at overcast twilight after summer" />
+              <span className="visual-pill warn">Off-Season Challenge</span>
+            </div>
             <div className="two-col-cards">
               {deck.problems.map((p) => (
                 <div className="problem-card" key={p.number}>
@@ -762,6 +844,10 @@ export const CatchUpView: React.FC<CatchUpViewProps> = ({
                 <h2>What We Have Come Up With</h2>
               </div>
             </div>
+            <div className="visual-banner" style={{ marginBottom: 14 }}>
+              <img src="./visuals/step-plan.jpg" alt="Partner residential township towers in Hyderabad" />
+              <span className="visual-pill">Multi-Location Community Network</span>
+            </div>
             <p className="lead-text">Our initial thoughts are:</p>
             <div className="ideas-grid">
               {deck.initialIdeas.map((idea, i) => (
@@ -774,6 +860,23 @@ export const CatchUpView: React.FC<CatchUpViewProps> = ({
             <div className="notice-banner info">
               These are our initial ideas. We want to hear your suggestions before finalizing the
               system.
+            </div>
+            <div className="why-deck-wrap">
+              <div className="why-deck-head">
+                <span className="g-step-eyebrow">Academy &amp; Community Plan Deck</span>
+                <h3>Why {content.brand.name}? — Connecting Academies &amp; Communities</h3>
+              </div>
+              <CommunitySlidesViewer slides={content.whySlides} showGroups={false} />
+            </div>
+            <div className="why-deck-wrap">
+              <div className="why-deck-head">
+                <span className="g-step-eyebrow emerald">Our Partners</span>
+                <h3>
+                  {content.partners.navyaAqua.name} &amp; {content.partners.gameTheory.name} —
+                  Maintenance &amp; Academy Partners
+                </h3>
+              </div>
+              <PartnersSection content={content} />
             </div>
           </article>
 
@@ -790,6 +893,10 @@ export const CatchUpView: React.FC<CatchUpViewProps> = ({
               </div>
             </div>
 
+            <div className="visual-banner portrait" style={{ marginBottom: 14 }}>
+              <img src="./visuals/step-ideas.jpg" alt="Four Indian swimming coaches collaborating poolside over a strategy board" />
+              <span className="visual-pill">Coaches Brainstorming Together</span>
+            </div>
             <p className="lead-text">Now we want to hear your suggestions.</p>
 
             <div className="two-col-cards coach-q-display">
@@ -964,6 +1071,10 @@ export const CatchUpView: React.FC<CatchUpViewProps> = ({
                 </div>
                 <h2>Closing</h2>
               </div>
+            </div>
+            <div className="visual-banner portrait" style={{ marginBottom: 14 }}>
+              <img src="./visuals/step-risk.jpg" alt="Four swimming coaches standing shoulder-to-shoulder at sunrise overlooking an infinity pool" />
+              <span className="visual-pill emerald">Build Something Meaningful Together</span>
             </div>
             <div className="closing-quote">
               {deck.sections[7].paragraphs?.map((p, i) => (
@@ -1198,6 +1309,14 @@ export const CatchUpView: React.FC<CatchUpViewProps> = ({
         </section>
       )}
         </>
+      )}
+      {liveCallOpen && (
+        <LiveCallModal
+          meetingTitle={content.hero.title}
+          meetUrl={content.brand.meetUrl || meeting.meetUrl}
+          roomSlug={content.brand.liveCallRoom}
+          onClose={() => setLiveCallOpen(false)}
+        />
       )}
     </div>
   );

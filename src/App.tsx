@@ -8,10 +8,18 @@ import {
   Share2,
   Lock,
   LockOpen,
+  Wand2,
 } from 'lucide-react';
 import { AppView, CoachResponse, Meeting } from './types';
-import { INITIAL_DEMO_MEETINGS } from './data/demoMeetings';
-import { AQUA_SLASH_COMMUNITY_SLIDES } from './data/communitySlides';
+import { AQUA_SLASH_DECK, INITIAL_DEMO_MEETINGS } from './data/demoMeetings';
+import {
+  DEFAULT_SITE_CONTENT,
+  SITE_CONTENT_STORAGE_KEY,
+  SiteContent,
+  loadSiteContent,
+  mergeSiteContent,
+  saveSiteContent,
+} from './data/siteContent';
 import { clearShareHash, DEFAULT_FOUNDER_WHATSAPP, readShareFromHash } from './utils/share';
 import {
   isFounderUnlockedSession,
@@ -21,6 +29,7 @@ import { makeId } from './utils/format';
 import { parseNotesOrTranscript } from './utils/parser';
 import { AquaSlashLogo } from './components/AquaSlashLogo';
 import { CatchUpView } from './components/CatchUpView';
+import { FounderStudioView, StudioTab } from './components/FounderStudioView';
 import { MeetRoomView } from './components/MeetRoomView';
 import { ResponsesView } from './components/ResponsesView';
 import { ImportView } from './components/ImportView';
@@ -41,12 +50,7 @@ function loadMeetings(): Meeting[] {
           return {
             ...m,
             founderWhatsApp: m.founderWhatsApp || DEFAULT_FOUNDER_WHATSAPP,
-            deck: {
-              ...m.deck,
-              communitySlides: m.deck.communitySlides?.length
-                ? m.deck.communitySlides
-                : AQUA_SLASH_COMMUNITY_SLIDES,
-            },
+            deck: AQUA_SLASH_DECK,
           };
         }
         return m;
@@ -86,6 +90,43 @@ export const App: React.FC = () => {
     redirectView?: AppView;
   }>({ open: false });
 
+  const [siteContent, setSiteContent] = useState<SiteContent>(() => loadSiteContent());
+  const [studioTab, setStudioTab] = useState<StudioTab>('brand');
+  const [contentSaveError, setContentSaveError] = useState<string | null>(null);
+
+  // Load published ./site-content.json on startup when no local edits override it
+  useEffect(() => {
+    const hasLocal = Boolean(localStorage.getItem(SITE_CONTENT_STORAGE_KEY));
+    if (hasLocal) return;
+    fetch('./site-content.json')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && typeof data === 'object') {
+          setSiteContent(mergeSiteContent(data as Partial<SiteContent>));
+        }
+      })
+      .catch(() => {
+        // Optional file — defaults work cleanly
+      });
+  }, []);
+
+  const handleContentChange = (next: SiteContent) => {
+    setSiteContent(next);
+    const res = saveSiteContent(next);
+    setContentSaveError(res.ok ? null : res.error || 'Could not save locally.');
+  };
+
+  const handleResetSiteContent = () => {
+    localStorage.removeItem(SITE_CONTENT_STORAGE_KEY);
+    setSiteContent(DEFAULT_SITE_CONTENT);
+    setContentSaveError(null);
+  };
+
+  const handleOpenStudio = (targetTab: StudioTab = 'brand') => {
+    setStudioTab(targetTab);
+    requestFounderView('studio');
+  };
+
   const requestFounderView = (targetView: AppView) => {
     if (founderUnlocked) {
       setView(targetView);
@@ -124,9 +165,33 @@ export const App: React.FC = () => {
   }, [audioRecapUrl]);
 
   const activeMeeting = useMemo(() => {
-    if (sharedMode && sharedMeetingState) return sharedMeetingState;
-    return meetings.find((m) => m.id === activeMeetingId) || meetings[0];
-  }, [sharedMode, sharedMeetingState, meetings, activeMeetingId]);
+    const base =
+      sharedMode && sharedMeetingState
+        ? sharedMeetingState
+        : meetings.find((m) => m.id === activeMeetingId) || meetings[0];
+    return {
+      ...base,
+      title: siteContent.hero.title || base.title,
+      subtitle: siteContent.hero.subtitle || base.subtitle,
+      hostSummary: siteContent.hero.hostSummary || base.hostSummary,
+      meetUrl: siteContent.brand.meetUrl || base.meetUrl,
+      founderWhatsApp: siteContent.brand.founderWhatsApp || base.founderWhatsApp,
+      deck: base.deck
+        ? {
+            ...base.deck,
+            brand: siteContent.brand.name,
+            founder: siteContent.brand.founder,
+            tagline: siteContent.brand.tagline,
+            websiteUrl: siteContent.brand.websiteUrl,
+            communitySlides: siteContent.communitySlides,
+            businessQuestions: siteContent.businessQuestions,
+            problems: siteContent.problems,
+            coachQuestions: siteContent.coachQuestions,
+            initialIdeas: siteContent.initialIdeas,
+          }
+        : undefined,
+    };
+  }, [sharedMode, sharedMeetingState, meetings, activeMeetingId, siteContent]);
 
   const handleUpdateMeeting = (updater: (prev: Meeting) => Meeting) => {
     if (sharedMode && sharedMeetingState) {
@@ -252,10 +317,10 @@ export const App: React.FC = () => {
     <div className={`app-shell ${view === 'meet' ? 'dark-mode-stage' : ''}`}>
       <header className="topbar">
         <div className="topbar-left" onClick={() => setView('catchup')} role="button" tabIndex={0}>
-          <AquaSlashLogo size={34} />
+          <AquaSlashLogo size={34} src={siteContent.brand.logoSrc} />
           <div className="brand-text">
-            <strong>Aqua Slash</strong>
-            <span>Coaches Meet &amp; Catch-Up</span>
+            <strong>{siteContent.brand.name}</strong>
+            <span>{siteContent.brand.subtitle}</span>
           </div>
         </div>
 
@@ -267,6 +332,13 @@ export const App: React.FC = () => {
             >
               <BookOpenCheck size={16} />
               <span>Catch-Up</span>
+            </button>
+            <button
+              className={`nav-tab ${view === 'studio' ? 'active' : ''}`}
+              onClick={() => setView('studio')}
+            >
+              <Wand2 size={16} />
+              <span>Studio</span>
             </button>
             <button
               className={`nav-tab ${view === 'meet' ? 'active' : ''}`}
@@ -337,6 +409,7 @@ export const App: React.FC = () => {
         {view === 'catchup' && (
           <CatchUpView
             meeting={activeMeeting}
+            content={siteContent}
             audioRecapUrl={audioRecapUrl}
             sharedCoachId={sharedMode ? sharedPayload?.targetCoachId : undefined}
             initialMissedMin={sharedMode ? sharedPayload?.missedUntilMin : undefined}
@@ -350,6 +423,7 @@ export const App: React.FC = () => {
                 : requestFounderView('responses')
             }
             onGoToMeet={() => requestFounderView('meet')}
+            onOpenStudio={handleOpenStudio}
             onExitSharedMode={
               sharedMode
                 ? () => {
@@ -358,6 +432,18 @@ export const App: React.FC = () => {
                   }
                 : undefined
             }
+          />
+        )}
+
+        {view === 'studio' && !sharedMode && founderUnlocked && (
+          <FounderStudioView
+            key={studioTab}
+            content={siteContent}
+            initialTab={studioTab}
+            saveError={contentSaveError}
+            onChange={handleContentChange}
+            onResetAll={handleResetSiteContent}
+            onPreviewSite={() => setView('catchup')}
           />
         )}
 

@@ -23,6 +23,9 @@ import {
   UserCheck,
   SkipForward,
   Edit3,
+  ExternalLink,
+  Globe,
+  Wand2,
 } from 'lucide-react';
 import { CoachResponse, Meeting } from '../types';
 import { makeId } from '../utils/format';
@@ -31,13 +34,20 @@ import {
   buildCoachReplyWhatsAppUrl,
   formatWhatsAppDisplay,
 } from '../utils/share';
+import { DEFAULT_SITE_CONTENT, SiteContent, VisualKey } from '../data/siteContent';
+import { StudioTab } from './FounderStudioView';
 import { CommunitySlidesViewer } from './CommunitySlidesViewer';
+import { RescueAwarenessCard } from './RescueAwarenessCard';
+import { PartnersSection } from './PartnersSection';
 
 interface GuidedWalkthroughProps {
   meeting: Meeting;
+  content?: SiteContent;
+  isFounder?: boolean;
   prefillCoachName?: string;
   onSaveResponse: (resp: CoachResponse) => void;
   onSwitchToOverview: () => void;
+  onOpenStudio?: (tab?: StudioTab) => void;
 }
 
 const STEP_META = [
@@ -47,20 +57,24 @@ const STEP_META = [
   { num: 4, short: '7 Questions', label: 'Seven Business Questions' },
   { num: 5, short: 'Problems', label: 'The Two Problems' },
   { num: 6, short: 'Your Ideas', label: 'What Would You Do?' },
-  { num: 7, short: 'Our Plan', label: 'What We Came Up With' },
+  { num: 7, short: 'Our Plan', label: 'Our Plan & Partners' },
   { num: 8, short: 'Startup Risk', label: 'Are You Ready?' },
   { num: 9, short: 'Closing', label: 'Closing & Send Reply' },
 ];
 
 export const GuidedWalkthrough: React.FC<GuidedWalkthroughProps> = ({
   meeting,
+  content = DEFAULT_SITE_CONTENT,
+  isFounder = false,
   prefillCoachName,
   onSaveResponse,
   onSwitchToOverview,
+  onOpenStudio,
 }) => {
   const deck = meeting.deck;
   const stageRef = useRef<HTMLDivElement | null>(null);
-  const hasSlides = Boolean(deck?.communitySlides?.length);
+  const hasSlides = content.communitySlides.length > 0;
+  const qVisualKey = (num: number): VisualKey => (`q${num}` as VisualKey);
 
   const [step, setStep] = useState<number>(1);
   const [qIndex, setQIndex] = useState<number>(0); // 0..6 inside Questions step
@@ -206,9 +220,9 @@ export const GuidedWalkthrough: React.FC<GuidedWalkthroughProps> = ({
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      if (e.key === 'ArrowRight' && step < totalSteps && step !== 3 && step !== 6 && step !== 8) {
+      if (e.key === 'ArrowRight' && step < totalSteps && step !== 3 && step !== 6 && step !== 7 && step !== 8) {
         handleNext();
-      } else if (e.key === 'ArrowLeft' && step !== 3 && (step > 1 || (step === 4 && qIndex > 0))) {
+      } else if (e.key === 'ArrowLeft' && step !== 3 && step !== 7 && (step > 1 || (step === 4 && qIndex > 0))) {
         handleBack();
       }
     };
@@ -218,7 +232,7 @@ export const GuidedWalkthrough: React.FC<GuidedWalkthroughProps> = ({
 
   if (!deck) return null;
 
-  const activeQ = deck.businessQuestions[qIndex];
+  const activeQ = content.businessQuestions[qIndex] || content.businessQuestions[0];
   const getQuestionIcon = (num: number) => {
     switch (num) {
       case 1:
@@ -270,7 +284,7 @@ export const GuidedWalkthrough: React.FC<GuidedWalkthroughProps> = ({
       : step === 5
       ? 'Next: Your Answers'
       : step === 6
-      ? 'Save & See Our Ideas'
+      ? 'Save & See Our Plan'
       : step === 7
       ? 'Next: Startup Risk'
       : 'Submit & Closing';
@@ -290,13 +304,38 @@ export const GuidedWalkthrough: React.FC<GuidedWalkthroughProps> = ({
               )}
               {step === 3 && hasSlides && (
                 <span className="pill small emerald">
-                  {deck.communitySlides!.length} Real Slides
+                  {content.communitySlides.length} Real Slides
+                </span>
+              )}
+              {step === 7 && (
+                <span className="pill small aqua">
+                  {content.partners.navyaAqua.name} &amp; {content.partners.gameTheory.name}
                 </span>
               )}
             </div>
           </div>
           <div className="guided-top-actions">
             <span className="progress-pct-pill">{progressPct}%</span>
+            {isFounder && onOpenStudio && (
+              <button
+                className="btn primary small"
+                onClick={() =>
+                  onOpenStudio(
+                    step === 3
+                      ? 'slides'
+                      : step === 4
+                      ? 'questions'
+                      : step === 5 || step === 6
+                      ? 'problems'
+                      : step === 7
+                      ? 'partners'
+                      : 'story'
+                  )
+                }
+              >
+                <Wand2 size={13} /> Edit
+              </button>
+            )}
             <button className="btn secondary small" onClick={onSwitchToOverview}>
               <LayoutGrid size={14} /> View All
             </button>
@@ -333,23 +372,29 @@ export const GuidedWalkthrough: React.FC<GuidedWalkthroughProps> = ({
         {/* STEP 1: FOUNDER INTRODUCTION */}
         {step === 1 && (
           <div className="guided-step-body">
+            <div className={`visual-banner ${content.visuals.founder.portrait ? 'portrait' : ''}`}>
+              <img src={content.visuals.founder.src} alt={content.visuals.founder.alt} />
+              <span className="visual-pill">{content.visuals.founder.badge}</span>
+            </div>
             <div className="g-hero-badge">
-              <Waves size={16} /> Aqua Slash – Coaches Meeting
+              <Waves size={16} /> {content.hero.title}
             </div>
             <h2 className="g-title">1. Founder Introduction</h2>
-            <p className="g-lead">Read this quick welcome from Satish, then tap Next.</p>
+            <p className="g-lead">
+              Read this quick welcome from {content.brand.founder}, then tap Next.
+            </p>
 
             <blockquote className="g-quote-box">
-              {deck.sections[0].paragraphs?.map((p, i) => (
+              {content.founderIntro.map((p, i) => (
                 <p key={i}>{p}</p>
               ))}
               <footer>
                 <div className="avatar-circle small-av" style={{ background: '#0284C7' }}>
-                  SA
+                  {content.brand.founder.slice(0, 2).toUpperCase()}
                 </div>
                 <div>
-                  <strong>{deck.founder}</strong>
-                  <small>Founder, {deck.brand}</small>
+                  <strong>{content.brand.founder}</strong>
+                  <small>Founder, {content.brand.name}</small>
                 </div>
               </footer>
             </blockquote>
@@ -369,10 +414,15 @@ export const GuidedWalkthrough: React.FC<GuidedWalkthroughProps> = ({
         {step === 2 && (
           <div className="guided-step-body">
             <span className="g-step-eyebrow">Part 2 · Who We Are</span>
-            <h2 className="g-title">2. Introduction to Aqua Slash</h2>
+            <h2 className="g-title">2. Introduction to {content.brand.name}</h2>
+
+            <div className={`visual-banner ${content.visuals.about.portrait ? 'portrait' : ''}`}>
+              <img src={content.visuals.about.src} alt={content.visuals.about.alt} />
+              <span className="visual-pill">{content.visuals.about.badge}</span>
+            </div>
 
             <div className="g-prose-stack">
-              {deck.sections[1].paragraphs?.map((p, i) => (
+              {content.aboutAquaSlash.map((p, i) => (
                 <div className="g-info-line" key={i}>
                   <CheckCircle2 size={18} />
                   <p>{p}</p>
@@ -384,9 +434,31 @@ export const GuidedWalkthrough: React.FC<GuidedWalkthroughProps> = ({
               <Waves size={26} />
               <div>
                 <small>Our Tagline</small>
-                <strong>{deck.tagline}</strong>
+                <strong>{content.brand.tagline}</strong>
               </div>
             </div>
+
+            {content.brand.websiteUrl && (
+              <a
+                className="website-link-card"
+                href={content.brand.websiteUrl}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <div className="wlc-left">
+                  <span className="wlc-icon">
+                    <Globe size={19} />
+                  </span>
+                  <div>
+                    <strong>Explore {content.brand.name} Official Website</strong>
+                    <small>{content.brand.websiteUrl.replace(/^https?:\/\//, '')}</small>
+                  </div>
+                </div>
+                <span className="btn primary small">
+                  Open Website <ExternalLink size={14} />
+                </span>
+              </a>
+            )}
           </div>
         )}
 
@@ -395,7 +467,7 @@ export const GuidedWalkthrough: React.FC<GuidedWalkthroughProps> = ({
           <div className="guided-step-body">
             <div>
               <span className="g-step-eyebrow">Part 3 · Our Real Communities &amp; Proof</span>
-              <h2 className="g-title">Aqua Slash Communities &amp; Training Highlights</h2>
+              <h2 className="g-title">{content.brand.name} Communities &amp; Training Highlights</h2>
               <p className="g-lead">
                 Browse our Hyderabad partner communities, safety blueprints, performance stats, and
                 junior training sessions. Tap any slide to zoom in!
@@ -403,27 +475,15 @@ export const GuidedWalkthrough: React.FC<GuidedWalkthroughProps> = ({
             </div>
 
             <div className="proof-kpi-strip">
-              <div className="proof-kpi">
-                <strong>5</strong>
-                <span>Featured Sites</span>
-              </div>
-              <div className="proof-kpi emerald">
-                <strong>60+</strong>
-                <span>Students Finished (PHF + Manbhum)</span>
-              </div>
-              <div className="proof-kpi aqua">
-                <strong>100%</strong>
-                <span>Safety Track Record</span>
-              </div>
-              <div className="proof-kpi">
-                <strong>100%</strong>
-                <span>Strict Hand-to-Hand Rule</span>
-              </div>
+              {content.proofKpis.map((k, idx) => (
+                <div className={`proof-kpi ${k.tone === 'default' ? '' : k.tone}`} key={idx}>
+                  <strong>{k.value}</strong>
+                  <span>{k.label}</span>
+                </div>
+              ))}
             </div>
 
-            {deck.communitySlides && deck.communitySlides.length > 0 && (
-              <CommunitySlidesViewer slides={deck.communitySlides} />
-            )}
+            {hasSlides && <CommunitySlidesViewer slides={content.communitySlides} />}
           </div>
         )}
 
@@ -446,7 +506,7 @@ export const GuidedWalkthrough: React.FC<GuidedWalkthroughProps> = ({
             {!showAllSeven ? (
               <>
                 <div className="sub-q-stepper">
-                  {deck.businessQuestions.map((q, idx) => (
+                  {content.businessQuestions.map((q, idx) => (
                     <button
                       key={q.number}
                       className={`sub-q-pill ${idx === qIndex ? 'active' : idx < qIndex ? 'done' : ''}`}
@@ -458,6 +518,21 @@ export const GuidedWalkthrough: React.FC<GuidedWalkthroughProps> = ({
                 </div>
 
                 <div className="g-question-spotlight" key={activeQ.number}>
+                  {content.visuals[qVisualKey(activeQ.number)] && (
+                    <div
+                      className={`visual-banner compact ${
+                        content.visuals[qVisualKey(activeQ.number)].portrait ? 'portrait' : ''
+                      }`}
+                    >
+                      <img
+                        src={content.visuals[qVisualKey(activeQ.number)].src}
+                        alt={content.visuals[qVisualKey(activeQ.number)].alt}
+                      />
+                      <span className="visual-pill">
+                        {content.visuals[qVisualKey(activeQ.number)].badge}
+                      </span>
+                    </div>
+                  )}
                   <div className="g-q-header">
                     <span className="g-q-icon">{getQuestionIcon(activeQ.number)}</span>
                     <div>
@@ -509,29 +584,83 @@ export const GuidedWalkthrough: React.FC<GuidedWalkthroughProps> = ({
                       ))}
                     </ol>
                   ) : activeQ.number === 6 ? (
-                    <div className="revenue-chips g-rev">
-                      {activeQ.bullets?.map((b, i) => (
-                        <div className="rev-tile" key={i}>
-                          <IndianRupee size={16} />
-                          <span>{b}</span>
+                    <div className="money-flow-wrap">
+                      <div className="money-flow-row">
+                        <div className="mf-box total">
+                          <span className="mf-badge">{content.moneyFlow.incomingBadge}</span>
+                          <strong>{content.moneyFlow.incomingTitle}</strong>
+                          <small>{content.moneyFlow.incomingSub}</small>
                         </div>
-                      ))}
+                        <span className="mf-op" aria-hidden="true">−</span>
+                        <div className="mf-box pay">
+                          <span className="mf-badge warn">{content.moneyFlow.payout1Badge}</span>
+                          <strong>{content.moneyFlow.payout1Title}</strong>
+                          <small>{content.moneyFlow.payout1Sub}</small>
+                        </div>
+                        <span className="mf-op" aria-hidden="true">−</span>
+                        <div className="mf-box pay">
+                          <span className="mf-badge warn">{content.moneyFlow.payout2Badge}</span>
+                          <strong>{content.moneyFlow.payout2Title}</strong>
+                          <small>{content.moneyFlow.payout2Sub}</small>
+                        </div>
+                        <span className="mf-op" aria-hidden="true">=</span>
+                        <div className="mf-box income">
+                          <span className="mf-badge ok">{content.moneyFlow.remainingBadge}</span>
+                          <strong>{content.moneyFlow.remainingTitle}</strong>
+                          <small>{content.moneyFlow.remainingSub}</small>
+                        </div>
+                      </div>
+                      <p className="mf-note">
+                        <IndianRupee size={14} />
+                        <span>{content.moneyFlow.note}</span>
+                      </p>
                     </div>
                   ) : (
-                    <ul className="g-bullet-cards">
-                      {activeQ.bullets?.map((b, i) => (
-                        <li key={i}>
-                          <CheckCircle2 size={17} />
-                          <span>{b}</span>
-                        </li>
-                      ))}
-                    </ul>
+                    <>
+                      <ul className="g-bullet-cards">
+                        {activeQ.bullets?.map((b, i) => (
+                          <li key={i}>
+                            <CheckCircle2 size={17} />
+                            <span>{b}</span>
+                          </li>
+                        ))}
+                      </ul>
+                      {activeQ.number === 1 && (
+                        <RescueAwarenessCard
+                          posterSrc={content.rescuePosterSrc}
+                          title={content.rescueTitle}
+                          subtitle={content.rescueSubtitle}
+                          cases={content.rescueCases}
+                        />
+                      )}
+                      {activeQ.number === 7 && content.brand.websiteUrl && (
+                        <a
+                          className="website-link-card"
+                          href={content.brand.websiteUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          <div className="wlc-left">
+                            <span className="wlc-icon">
+                              <Globe size={19} />
+                            </span>
+                            <div>
+                              <strong>Open Aqua Slash Website</strong>
+                              <small>See our student &amp; parent booking portal</small>
+                            </div>
+                          </div>
+                          <span className="btn primary small">
+                            Visit Site <ExternalLink size={14} />
+                          </span>
+                        </a>
+                      )}
+                    </>
                   )}
                 </div>
               </>
             ) : (
               <div className="bq-grid">
-                {deck.businessQuestions.map((q) => (
+                {content.businessQuestions.map((q) => (
                   <div className="bq-card" key={q.number}>
                     <div className="bq-head">
                       <span className="bq-icon">{getQuestionIcon(q.number)}</span>
@@ -570,13 +699,17 @@ export const GuidedWalkthrough: React.FC<GuidedWalkthroughProps> = ({
           <div className="guided-step-body">
             <span className="g-step-eyebrow warn">Part 5 · Honest Startup Challenges</span>
             <h2 className="g-title">The Two Problems We Are Facing</h2>
+            <div className={`visual-banner ${content.visuals.problems.portrait ? 'portrait' : ''}`}>
+              <img src={content.visuals.problems.src} alt={content.visuals.problems.alt} />
+              <span className="visual-pill warn">{content.visuals.problems.badge}</span>
+            </div>
             <p className="g-lead">
               Read both problems carefully — on the next step, we&apos;ll ask what{' '}
               <strong>you</strong> would do in our situation.
             </p>
 
             <div className="two-col-cards">
-              {deck.problems.map((p) => (
+              {content.problems.map((p) => (
                 <div className="problem-card g-prob" key={p.number}>
                   <div className="prob-label">
                     <AlertTriangle size={15} /> Problem {p.number}
@@ -594,8 +727,13 @@ export const GuidedWalkthrough: React.FC<GuidedWalkthroughProps> = ({
           <div className="guided-step-body">
             <span className="g-step-eyebrow aqua">Part 6 · Your Perspective First</span>
             <h2 className="g-title">What Would You Do in Our Situation?</h2>
+            <div className={`visual-banner ${content.visuals.ideas.portrait ? 'portrait' : ''}`}>
+              <img src={content.visuals.ideas.src} alt={content.visuals.ideas.alt} />
+              <span className="visual-pill">{content.visuals.ideas.badge}</span>
+            </div>
             <p className="g-lead">
-              Share your honest ideas <strong>before</strong> seeing what Aqua Slash came up with.
+              Share your honest ideas <strong>before</strong> seeing what {content.brand.name} came
+              up with.
             </p>
 
             <div className="g-coach-form">
@@ -614,7 +752,7 @@ export const GuidedWalkthrough: React.FC<GuidedWalkthroughProps> = ({
                 <label className="field">
                   <span>Phone / WhatsApp (Optional)</span>
                   <input
-                    placeholder="For Satish's 1-on-1 follow-up"
+                    placeholder={`For ${content.brand.founder}'s 1-on-1 follow-up`}
                     value={phoneOrContact}
                     onChange={(e) => setPhoneOrContact(e.target.value)}
                   />
@@ -623,9 +761,9 @@ export const GuidedWalkthrough: React.FC<GuidedWalkthroughProps> = ({
 
               <div className="g-ask-box">
                 <div className="cq-badge">
-                  <HelpCircle size={15} /> Question 1
+                  <HelpCircle size={15} /> {content.coachQuestions[0]?.title || 'Question 1'}
                 </div>
-                <p className="g-ask-prompt">{deck.coachQuestions[0].prompt}</p>
+                <p className="g-ask-prompt">{content.coachQuestions[0]?.prompt}</p>
                 <textarea
                   rows={3}
                   placeholder="Write what you would do to solve low enrollment & inconsistent coach income after summer..."
@@ -636,9 +774,9 @@ export const GuidedWalkthrough: React.FC<GuidedWalkthroughProps> = ({
 
               <div className="g-ask-box">
                 <div className="cq-badge">
-                  <HelpCircle size={15} /> Question 2
+                  <HelpCircle size={15} /> {content.coachQuestions[1]?.title || 'Question 2'}
                 </div>
-                <p className="g-ask-prompt">{deck.coachQuestions[1].prompt}</p>
+                <p className="g-ask-prompt">{content.coachQuestions[1]?.prompt}</p>
                 <textarea
                   rows={3}
                   placeholder="Share any ideas, partnerships, or business propositions for Aqua Slash..."
@@ -655,22 +793,26 @@ export const GuidedWalkthrough: React.FC<GuidedWalkthroughProps> = ({
                   className="btn ghost small"
                   onClick={() => goToStep(7)}
                 >
-                  <SkipForward size={14} /> Skip &amp; see our ideas
+                  <SkipForward size={14} /> Skip &amp; see our plan
                 </button>
               </div>
             </div>
           </div>
         )}
 
-        {/* STEP 7: WHAT WE HAVE COME UP WITH */}
+        {/* STEP 7: WHAT WE HAVE COME UP WITH + PARTNERS */}
         {step === 7 && (
           <div className="guided-step-body">
-            <span className="g-step-eyebrow">Part 7 · Our Starting Plan</span>
+            <span className="g-step-eyebrow">Part 7 · Our Plan &amp; Partners</span>
             <h2 className="g-title">What We Have Come Up With</h2>
+            <div className={`visual-banner ${content.visuals.plan.portrait ? 'portrait' : ''}`}>
+              <img src={content.visuals.plan.src} alt={content.visuals.plan.alt} />
+              <span className="visual-pill">{content.visuals.plan.badge}</span>
+            </div>
             <p className="g-lead">Our initial thoughts are:</p>
 
             <div className="g-ideas-stack">
-              {deck.initialIdeas.map((idea, i) => (
+              {content.initialIdeas.map((idea, i) => (
                 <div className="g-idea-row" key={i}>
                   <span className="g-idea-num">{i + 1}</span>
                   <Lightbulb size={18} className="aqua-icon" />
@@ -684,6 +826,34 @@ export const GuidedWalkthrough: React.FC<GuidedWalkthroughProps> = ({
                 These are our initial ideas. We want to hear your suggestions before finalizing the
                 system.
               </span>
+            </div>
+
+            <div className="why-deck-wrap">
+              <div className="why-deck-head">
+                <span className="g-step-eyebrow">Academy &amp; Community Plan Deck</span>
+                <h3>Why {content.brand.name}? — Connecting Academies &amp; Communities</h3>
+                <p className="muted-tiny">
+                  Browse all {content.whySlides.length} slides showing how our plan works with
+                  swimming academies, communities, coaching teams &amp; Swim Book web.
+                </p>
+              </div>
+              <CommunitySlidesViewer slides={content.whySlides} showGroups={false} />
+            </div>
+
+            <div className="why-deck-wrap partners-inside-plan">
+              <div className="why-deck-head">
+                <span className="g-step-eyebrow emerald">Our Partners</span>
+                <h3>
+                  {content.partners.navyaAqua.name} &amp; {content.partners.gameTheory.name} —
+                  Maintenance &amp; Academy Partners
+                </h3>
+                <p className="muted-tiny">
+                  From pool maintenance ({content.partners.navyaAqua.name} —{' '}
+                  {content.partners.navyaAqua.statusShort}) to advanced academy progression (
+                  {content.partners.gameTheory.name} — {content.partners.gameTheory.statusShort}).
+                </p>
+              </div>
+              <PartnersSection content={content} />
             </div>
 
             {answersSavedDraft && (q1Answer.trim() || q2Answer.trim()) && (
@@ -714,7 +884,11 @@ export const GuidedWalkthrough: React.FC<GuidedWalkthroughProps> = ({
         {step === 8 && (
           <div className="guided-step-body">
             <span className="g-step-eyebrow emerald">Part 8 · Final Question</span>
-            <h2 className="g-title">Are You Ready to Take the Risk for a Startup?</h2>
+            <h2 className="g-title">{content.riskSection.heading}</h2>
+            <div className={`visual-banner ${content.visuals.risk.portrait ? 'portrait' : ''}`}>
+              <img src={content.visuals.risk.src} alt={content.visuals.risk.alt} />
+              <span className="visual-pill emerald">{content.visuals.risk.badge}</span>
+            </div>
 
             <div className="commitment-callout">
               <div className="commit-icon">
@@ -722,17 +896,11 @@ export const GuidedWalkthrough: React.FC<GuidedWalkthroughProps> = ({
               </div>
               <div>
                 <p>
-                  Now we want to understand who is genuinely interested in joining Aqua Slash.
+                  {content.riskSection.leadParagraph}
                   <br />
-                  <strong>
-                    Are you ready to work with a startup, take calculated risks, accept
-                    professional responsibilities and grow together?
-                  </strong>
+                  <strong>{content.riskSection.boldQuestion}</strong>
                 </p>
-                <p className="muted-sub">
-                  We are looking for committed coaches who believe in our mission and want to
-                  contribute to building Aqua Slash. <strong>Who is interested in joining us?</strong>
-                </p>
+                <p className="muted-sub">{content.riskSection.subText}</p>
               </div>
             </div>
 
@@ -744,8 +912,8 @@ export const GuidedWalkthrough: React.FC<GuidedWalkthroughProps> = ({
               >
                 <div className="risk-radio">{interested === 'yes' && <Check size={13} />}</div>
                 <div>
-                  <strong>YES — Ready to take the risk &amp; build together</strong>
-                  <small>I believe in Aqua Slash&apos;s mission and want to join.</small>
+                  <strong>{content.riskSection.choiceYesTitle}</strong>
+                  <small>{content.riskSection.choiceYesSub}</small>
                 </div>
               </button>
 
@@ -756,8 +924,8 @@ export const GuidedWalkthrough: React.FC<GuidedWalkthroughProps> = ({
               >
                 <div className="risk-radio">{interested === 'maybe' && <Check size={13} />}</div>
                 <div>
-                  <strong>Open to discuss further</strong>
-                  <small>I&apos;m interested and would like to talk through details first.</small>
+                  <strong>{content.riskSection.choiceMaybeTitle}</strong>
+                  <small>{content.riskSection.choiceMaybeSub}</small>
                 </div>
               </button>
 
@@ -768,8 +936,8 @@ export const GuidedWalkthrough: React.FC<GuidedWalkthroughProps> = ({
               >
                 <div className="risk-radio">{interested === 'discuss' && <Check size={13} />}</div>
                 <div>
-                  <strong>Need a 1-on-1 call first</strong>
-                  <small>Let&apos;s discuss roles, schedule, and expectations.</small>
+                  <strong>{content.riskSection.choiceDiscussTitle}</strong>
+                  <small>{content.riskSection.choiceDiscussSub}</small>
                 </div>
               </button>
             </div>
@@ -809,14 +977,19 @@ export const GuidedWalkthrough: React.FC<GuidedWalkthroughProps> = ({
           <div className="guided-step-body">
             <span className="g-step-eyebrow emerald">Part 9 · Done!</span>
             <h2 className="g-title">Closing &amp; Next Steps</h2>
+            <div className={`visual-banner ${content.visuals.closing.portrait ? 'portrait' : ''}`}>
+              <img src={content.visuals.closing.src} alt={content.visuals.closing.alt} />
+              <span className="visual-pill">{content.visuals.closing.badge}</span>
+            </div>
 
             <blockquote className="g-quote-box closing">
-              {deck.sections[7].paragraphs?.map((p, i) => (
+              {content.closing.map((p, i) => (
                 <p key={i}>{p}</p>
               ))}
               <footer>
                 <strong>
-                  — {deck.founder}, Founder of {deck.brand} · &ldquo;{deck.tagline}&rdquo;
+                  — {content.brand.founder}, Founder of {content.brand.name} · &ldquo;
+                  {content.brand.tagline}&rdquo;
                 </strong>
               </footer>
             </blockquote>
@@ -908,7 +1081,9 @@ export const GuidedWalkthrough: React.FC<GuidedWalkthroughProps> = ({
             {step === 4 && !showAllSeven
               ? `Question ${qIndex + 1} of 7`
               : step === 3 && hasSlides
-              ? `Step 3 of ${totalSteps} · ${deck.communitySlides!.length} Slides`
+              ? `Step 3 of ${totalSteps} · ${content.communitySlides.length} Slides`
+              : step === 7
+              ? `Step 7 of ${totalSteps} · Plan & Partners`
               : `Step ${step} of ${totalSteps}`}
           </span>
 

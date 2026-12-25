@@ -119,13 +119,7 @@ export interface CoachResponse {
 export interface CommunitySlide {
   id: string;
   src: string;
-  group:
-    | 'Prestige High Fields'
-    | 'Manbhum Around The Grove'
-    | 'Vajra Jasmine County'
-    | 'The Foundation'
-    | 'Ramky Towers'
-    | 'Training & Team';
+  group: string;
   title: string;
   caption: string;
 }
@@ -134,6 +128,7 @@ export interface AquaSlashDeck {
   founder: string;
   brand: string;
   tagline: string;
+  websiteUrl?: string;
   sections: AgendaSection[];
   communitySlides?: CommunitySlide[];
   businessQuestions: BusinessQuestionCard[];
@@ -175,4 +170,4 @@ export interface SharePayload {
   missedUntilMin?: number;
 }
 
-export type AppView = 'catchup' | 'meet' | 'responses' | 'import' | 'roster';
+export type AppView = 'catchup' | 'studio' | 'meet' | 'responses' | 'import' | 'roster';

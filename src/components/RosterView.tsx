@@ -364,7 +364,7 @@ export const RosterView: React.FC<RosterViewProps> = ({
             <input value={titleDraft} onChange={(e) => setTitleDraft(e.target.value)} />
           </label>
           <label className="field">
-            <span>Google Meet URL</span>
+            <span>Google Meet URL (Paste one fixed Meet link so all coaches join the same call)</span>
             <input
               placeholder="https://meet.google.com/xxx-xxxx-xxx"
               value={meetUrlDraft}
